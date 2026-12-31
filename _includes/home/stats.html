@@ -20,6 +20,24 @@
   </div>
 </section>
 
+<!-- COMMIT CITY (built by src/city.js; hidden without JS or WebGL) -->
+<section id="city" data-style="city" class="city pb-[6vh]" aria-label="Contribution graph in 3D">
+  <div class="reveal bg-panel border border-line rounded-xl p-5">
+    <div class="flex justify-between items-center flex-wrap gap-2">
+      <div class="flex gap-[6px] sm:gap-2 flex-wrap" role="group" aria-label="Arrange by">
+        <button type="button" data-city-view="months" aria-pressed="true" class="city-btn font-mono text-[12px] sm:text-sm bg-panel text-fg border border-line px-[9px] sm:px-[14px] py-[9px] min-h-[40px] rounded-[9px] cursor-pointer transition hover:border-term">months</button>
+        <button type="button" data-city-view="year" aria-pressed="false" class="city-btn font-mono text-[12px] sm:text-sm bg-panel text-fg border border-line px-[9px] sm:px-[14px] py-[9px] min-h-[40px] rounded-[9px] cursor-pointer transition hover:border-term">year</button>
+        <button type="button" data-city-view="weekdays" aria-pressed="false" class="city-btn font-mono text-[12px] sm:text-sm bg-panel text-fg border border-line px-[9px] sm:px-[14px] py-[9px] min-h-[40px] rounded-[9px] cursor-pointer transition hover:border-term">weekdays</button>
+      </div>
+      <button type="button" data-city-replay class="font-mono text-[12px] sm:text-sm bg-panel text-fg border border-line px-[9px] sm:px-[14px] py-[9px] min-h-[40px] rounded-[9px] cursor-pointer transition hover:border-term">replay</button>
+    </div>
+    <div class="city-stage">
+      <canvas role="img" aria-label="A city of blocks, one for each day of the last year, taller on days with more contributions. The graph below shows the same days."></canvas>
+    </div>
+    <div class="city-readout font-mono text-[13px] text-dim min-h-[1.5em]">One block a day, taller when busier. Drag to turn, tap a block for its date.</div>
+  </div>
+</section>
+
 <!-- HEATMAP -->
 <section class="pb-[6vh]">
   <div class="reveal bg-panel border border-line rounded-xl p-5 overflow-x-auto">

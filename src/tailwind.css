@@ -244,6 +244,29 @@ html.js .contrib.ready .contrib-col {
   .contrib-cell { transition: none; }
 }
 
+/* ---- commit city (stats page) ---- */
+html:not(.js) .city { display: none; }
+.city-stage { position: relative; height: clamp(340px, 52vh, 520px); margin: 10px 0; overflow: hidden; }
+@media (max-width: 640px) { .city-stage { height: 320px; } }
+.city-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.city-stage canvas:active { cursor: grabbing; }
+.city-btn[aria-pressed="true"] { border-color: var(--c-term); color: var(--c-term); }
+.city-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c-panel) 80%, transparent);
+  color: var(--c-fg);
+  font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.city-label-best { color: var(--c-amber); }
+
 /* ---- language bar (stats page) ---- */
 .lang-bar {
   display: flex;

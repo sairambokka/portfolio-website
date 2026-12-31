@@ -1022,7 +1022,7 @@
       if (statEls.avg) statEls.avg.textContent = String(avg);
 
       var nums = [
-        [headEl, total], [statEls.total, total], [statEls.max, maxDay],
+        [statEls.total, total], [statEls.max, maxDay],
         [statEls.streak, streak], [statEls.active, active],
         [statEls.longest, longest],
         [breakEl('commits'), breakdown.commits || 0],
@@ -1041,9 +1041,13 @@
     if (rm) {
       // reduced motion: show everything immediately, no wave, no count-up
       grid.classList.add('ready');
+      if (headEl) headEl.textContent = String(total);
       setStats(true);
       return;
     }
+
+    // the headline is on screen from the start; the rest waits for the graph
+    if (headEl) countUp(headEl, total);
 
     var done = false;
     function play() {

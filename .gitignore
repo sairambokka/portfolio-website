@@ -14,6 +14,9 @@ node_modules
 # Ignore Tailwind-generated CSS (built in CI)
 assets/css/tailwind.css
 
+# Ignore the bundled commit city (built in CI from src/city.js)
+assets/js/city.min.js
+
 # Ignore the vendor file at root level and bundle for alternative installation
 /vendor/
 .bundle/
