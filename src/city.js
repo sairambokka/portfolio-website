@@ -10,7 +10,6 @@ const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const plural = (n) => `${n} contribution${n === 1 ? '' : 's'}`;
 const sum = (list) => list.reduce((n, d) => n + d.count, 0);
-const range = (n) => Array.from({ length: n }, (_, i) => i);
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 // '#0c1119', or '#fff' once the stylesheet is minified
 const hex = (v) => {
@@ -18,7 +17,7 @@ const hex = (v) => {
   return [1, 3, 5].map((i) => parseInt(long.slice(i, i + 2), 16) / 255);
 };
 
-export function readDays(contributions) {
+function readDays(contributions) {
   return ((contributions && contributions.weeks) || []).flat().map((d) => {
     const at = new Date(`${d.date}T00:00:00Z`);
     return {
@@ -32,11 +31,9 @@ export function readDays(contributions) {
 const monthName = (key, i, keys) => MONTH[+key.slice(5) - 1] + (i === 0 && keys.length > 12 ? ` '${key.slice(2, 4)}` : '');
 const best = (list) => list.reduce((b, d, i) => (d.count > list[b].count ? i : b), 0);
 
-// A style says what one block stands for. It gives:
-//   items   one per block: { count, name, tint(colors), size: [w, h, d], lamps?, floors? }
+// One block a day, taller for busier days.
+//   items   one per block: { count, name, tint(colors), size: [w, h, d] }
 //   views   name -> (narrow) => ({ spots: [[x, y, z], ...], labels: [{ text, at: [x, y, z], top? }] })
-
-// one block a day, taller for busier days
 function city(days) {
   const top = best(days);
   const tall = (n) => (n ? 0.35 + Math.sqrt(n) * 1.05 : 0.12);
@@ -48,7 +45,7 @@ function city(days) {
   const flag = (spots) => ({ text: `best day ${days[top].count}`, at: [spots[top][0], items[top].size[1] + 0.4, spots[top][2]], top: true });
   const keys = [...new Set(days.map((d) => d.key))];
   return {
-    items, pitch: 0.62, yaw: 0.7, edge: 0.03,
+    items, pitch: 0.62, yaw: 0.7,
     views: {
       // a calendar page for each month, laid out as city blocks
       months(narrow) {
@@ -81,78 +78,11 @@ function city(days) {
   };
 }
 
-// one building a week: each side lights one window for every contribution
-function skyline(days, weeks) {
-  const list = weeks.map((w) => ({ count: sum(w), from: w[0], to: w[w.length - 1] }));
-  const top = best(list);
-  const items = list.map((w, i) => {
-    let floors = Math.max(2, Math.ceil((w.count * 1.3 + 2) / 4));
-    if (floors % 7 === 0) floors += 1; // windows light in steps of 7, which must not divide the total
-    return {
-      count: w.count, name: `${w.from.short} to ${w.to.short}`, lamps: w.count, floors,
-      size: [2.2, floors * 0.62, 2.2],
-      tint: (c) => mix(c.panel2, i === top ? c.term : c.dim, i === top ? 0.5 : 0.34),
-    };
-  });
-  const flag = (spots) => ({ text: `best week ${list[top].count}`, at: [spots[top][0], items[top].size[1] + 0.5, spots[top][2]], top: true });
-  const street = (order, narrow, label) => {
-    const cols = narrow ? 6 : 14;
-    const deep = (Math.ceil(order.length / cols) - 1) * 5.4;
-    const spots = [];
-    const labels = [];
-    order.forEach((i, n) => {
-      const row = Math.floor(n / cols);
-      spots[i] = [(n % cols) * 3, 0, row * 5.4];
-      if (n % cols === 0) labels.push({ text: label(i, order[Math.min(order.length, n + cols) - 1], n, Math.min(order.length, n + cols)), at: [-4.6 - (deep - row * 5.4) * 0.55, 0, row * 5.4] });
-    });
-    return { spots, labels: [flag(spots), ...labels] };
-  };
-  const all = range(list.length);
-  return {
-    items, pitch: 0.5, yaw: 0.5, edge: 0.05,
-    views: {
-      year: (narrow) => street(all, narrow, (a, b) => `${MONTH[list[a].from.month]} to ${MONTH[list[b].to.month]}`),
-      busiest: (narrow) => street([...all].sort((a, b) => list[b].count - list[a].count), narrow, (a, b, from, to) => `${from + 1} to ${to}`),
-    },
-  };
-}
-
-// one brick for every contribution, stacked nine to a layer, in the colours of the 2026 Rewind video
-function bricks(days) {
-  const paint = ['#ffd93d', '#ff6b6b', '#fffdf5', '#00c853', '#c4b5fd'].map(hex);
-  const each = days.flatMap((d) => range(d.count).map(() => d));
-  const items = each.map((d, i) => ({
-    count: d.count, name: d.name, size: [1, 0.78, 1],
-    tint: () => paint[(d.month + (i % 7 === 3 ? 1 : 0)) % paint.length],
-  }));
-  const stacks = (group, title, cols, gap) => {
-    const names = [...new Set(each.map(group))].sort((a, b) => (typeof a === 'number' ? a - b : a.localeCompare(b)));
-    const filled = names.map(() => 0);
-    const at = names.map((_, g) => [(g % cols) * gap, Math.floor(g / cols) * gap * 1.5]);
-    const spots = each.map((d) => {
-      const g = names.indexOf(group(d));
-      const n = filled[g]; filled[g] += 1;
-      return [at[g][0] + (n % 3), Math.floor(n / 9) * 0.78, at[g][1] + (Math.floor(n / 3) % 3)];
-    });
-    return { spots, labels: names.map((k, g) => ({ text: `${title(k, g, names)} ${filled[g]}`, at: [at[g][0] + 1, 0, at[g][1] + 4.1] })) };
-  };
-  return {
-    items, pitch: 0.5, yaw: 0.55, edge: 0.075, ink: [0, 0, 0], fall: 16,
-    views: {
-      months: (narrow) => stacks((d) => d.key, monthName, narrow ? 4 : 13, 5),
-      weekdays: (narrow) => stacks((d) => d.dow, (k) => DAY[k], narrow ? 4 : 7, 5.4),
-    },
-  };
-}
-
-const STYLES = { city, skyline, bricks };
-
 // root holds: .city-stage > canvas, .city-readout, [data-city-view] buttons and [data-city-replay]
-export function mount(root, styleName, contributions) {
+function mount(root, contributions) {
   const days = readDays(contributions);
   if (!days.length) throw new Error('no contribution data');
-  const style = STYLES[styleName](days, contributions.weeks.map((w) => readDays({ weeks: [w] })));
-  const { items, pitch } = style;
+  const { items, views, pitch, yaw: facing } = city(days);
 
   const box = root.querySelector('.city-stage');
   const canvas = box.querySelector('canvas');
@@ -169,41 +99,30 @@ export function mount(root, styleName, contributions) {
   };
   const tint = attribute('tint', 3);
   const lit = attribute('lit', 1);
-  const windows = attribute('windows', 2); // how many are lit, how many floors; 0 floors means none
-  items.forEach((o, i) => windows.setXY(i, o.lamps || 0, o.floors || 0));
   const material = new ShaderMaterial({
     uniforms: {
-      ground: { value: new Vector3() }, dusk: { value: new Vector3() }, deep: { value: 1 }, glow: { value: new Vector3() }, lamp: { value: new Vector3() },
-      ink: { value: new Vector3() }, edge: { value: style.edge }, inked: { value: style.ink ? 1 : 0 },
+      ground: { value: new Vector3() }, dusk: { value: new Vector3() }, deep: { value: 1 }, glow: { value: new Vector3() },
     },
     vertexShader: `
-      attribute vec3 tint; attribute float lit; attribute vec2 windows;
-      varying vec3 vTint, vPos, vFace, vSize; varying float vLit; varying vec2 vWindows;
+      attribute vec3 tint; attribute float lit;
+      varying vec3 vTint, vPos, vFace, vSize; varying float vLit;
       void main() {
-        vTint = tint; vLit = lit; vPos = position; vFace = normal; vWindows = windows;
+        vTint = tint; vLit = lit; vPos = position; vFace = normal;
         vSize = vec3(instanceMatrix[0][0], instanceMatrix[1][1], instanceMatrix[2][2]);
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
       }`,
     // flat faces, with an outline of the same width however tall the block is
     fragmentShader: `
-      uniform vec3 ground, dusk, glow, lamp, ink; uniform float edge, inked, deep;
-      varying vec3 vTint, vPos, vFace, vSize; varying float vLit; varying vec2 vWindows;
+      uniform vec3 ground, dusk, glow; uniform float deep;
+      varying vec3 vTint, vPos, vFace, vSize; varying float vLit;
       void main() {
         vec3 d = vec3(.5 - abs(vPos.x), min(vPos.y, 1. - vPos.y), .5 - abs(vPos.z)) * vSize;
         vec3 n = abs(vFace);
         float e = n.x > .5 ? min(d.y, d.z) : n.y > .5 ? min(d.x, d.z) : min(d.x, d.y);
         float w = fwidth(e);
-        vec3 shade = mix(dusk, vec3(0.), inked * .7);
-        vec3 face = n.y > .5 ? mix(vTint, vec3(1.), inked * .3) : mix(vTint, shade, (n.x > .5 ? .62 : .4) * mix(deep, n.x > .5 ? .55 : 0., inked));
-        if (vWindows.y > .5 && n.y < .5) { // four windows a floor, lit in a scattered order until the count is reached
-          vec2 at = vec2((n.x > .5 ? -vPos.z : vPos.x) * .9 + .5, vPos.y) * vec2(4., vWindows.y);
-          vec2 cell = floor(at), q = abs(fract(at) - .5), f = fwidth(at);
-          float on = step(mod((cell.x + cell.y * 4.) * 7. + (n.x > .5 ? 3. : 0.), 4. * vWindows.y), vWindows.x - .5);
-          float pane = (1. - smoothstep(.27, .27 + f.x, q.x)) * (1. - smoothstep(.27, .27 + f.y, q.y)) * step(0., cell.x) * step(cell.x, 3.);
-          face = mix(face, mix(mix(face, ground, .55), n.x > .5 ? mix(lamp, ground, .28) : lamp, on), pane);
-        }
+        vec3 face = n.y > .5 ? vTint : mix(vTint, dusk, (n.x > .5 ? .62 : .4) * deep);
         face = mix(face, glow, vLit * .6);
-        gl_FragColor = vec4(mix(mix(mix(vTint, ground, .72), ink, inked), face, smoothstep(edge, edge + w * 1.5, e)), 1.);
+        gl_FragColor = vec4(mix(mix(vTint, ground, .72), face, smoothstep(.03, .03 + w * 1.5, e)), 1.);
       }`,
   });
   const mesh = new InstancedMesh(geometry, material, items.length);
@@ -212,27 +131,25 @@ export function mount(root, styleName, contributions) {
 
   function paint() {
     const css = getComputedStyle(root);
-    const colors = Object.fromEntries(['panel', 'panel2', 'term', 'amber', 'fg', 'dim'].map((k) => [k, hex(css.getPropertyValue(`--c-${k}`).trim())]));
+    const colors = Object.fromEntries(['panel', 'panel2', 'term', 'amber', 'fg'].map((k) => [k, hex(css.getPropertyValue(`--c-${k}`).trim())]));
     items.forEach((o, i) => tint.setXYZ(i, ...o.tint(colors)));
     tint.needsUpdate = true;
     const u = material.uniforms;
     u.ground.value.set(...colors.panel);
-    // sides fall away toward the page when it is dark, toward the ink when it is light
+    // sides fall away toward the page when it is dark, toward the text colour when it is light
     const light = colors.panel[1] > 0.5;
     u.dusk.value.set(...(light ? colors.fg : colors.panel));
     u.deep.value = light ? 0.5 : 1;
-    u.glow.value.set(...(style.ink ? hex('#4d9fff') : colors.fg));
-    u.lamp.value.set(...colors.amber);
-    u.ink.value.set(...(style.ink || colors.panel));
+    u.glow.value.set(...colors.fg);
     wake();
   }
 
   // every block springs toward its place: x, y, z, height
   const blocks = items.map(() => ({ p: [0, 0, 0, 0], v: [0, 0, 0, 0], wait: 0 }));
-  let view = Object.keys(style.views)[0];
+  let view = Object.keys(views)[0];
   let plan;
   let labels = [];
-  let yaw = style.yaw;
+  let yaw = facing;
   let yawTo = yaw;
   let wasNarrow = null;
   let hot = -1;
@@ -259,8 +176,8 @@ export function mount(root, styleName, contributions) {
   function arrange(next, grow) {
     view = next;
     const narrow = size[0] < 640;
-    if (narrow !== wasNarrow) { yawTo = narrow ? 0.34 : style.yaw; yaw = yawTo; wasNarrow = narrow; }
-    plan = style.views[view](narrow);
+    if (narrow !== wasNarrow) { yawTo = narrow ? 0.34 : facing; yaw = yawTo; wasNarrow = narrow; }
+    plan = views[view](narrow);
     labels.forEach((o) => o.el.remove());
     labels = plan.labels.map((o) => {
       const el = document.createElement('span');
@@ -274,7 +191,7 @@ export function mount(root, styleName, contributions) {
       b.wait = calm ? 0 : grow ? i * step : (i % 40) * 0.004;
       if (!grow) return;
       const [x, y, z] = plan.spots[i];
-      b.p = style.fall ? [x, y + style.fall, z, 0] : [x, y, z, 0];
+      b.p = [x, y, z, 0];
       b.v = [0, 0, 0, 0];
     });
     for (const el of root.querySelectorAll('[data-city-view]')) el.setAttribute('aria-pressed', String(el.dataset.cityView === view));
@@ -302,12 +219,10 @@ export function mount(root, styleName, contributions) {
       const [w, h, d] = items[i].size;
       const to = [...plan.spots[i], h];
       if (b.wait > 0) { b.wait -= dt; busy = true; } else {
-        if (style.fall && !b.p[3]) b.p[3] = h; // bricks fall whole; other blocks grow
         for (let k = 0; k < 4; k += 1) {
           if (calm) { b.p[k] = to[k]; continue; }
           b.v[k] += ((to[k] - b.p[k]) * 120 - b.v[k] * 15) * dt;
           b.p[k] += b.v[k] * dt;
-          if (style.fall && k === 1 && b.p[1] < to[1] && b.v[1] < 0) { b.p[1] = to[1]; b.v[1] = 0; }
           if (Math.abs(b.v[k]) > 0.01 || Math.abs(to[k] - b.p[k]) > 0.004) busy = true;
         }
       }
@@ -407,7 +322,7 @@ export function mount(root, styleName, contributions) {
 const root = document.getElementById('city');
 if (root) {
   try {
-    mount(root, root.dataset.style, JSON.parse(document.getElementById('site-data').textContent).contributions);
+    mount(root, JSON.parse(document.getElementById('site-data').textContent).contributions);
   } catch (err) {
     // no WebGL or no data: the flat heatmap below shows the same days
     root.hidden = true;
